@@ -16,6 +16,7 @@ import base64
 import json
 import time
 from collections.abc import AsyncGenerator
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -133,10 +134,10 @@ class KalpaTTSService(WebsocketTTSService):
     """Kalpa WebSocket text-to-speech service.
 
     Streams speech over one connection to ``WSS /v1/tts/{voice_id}/stream`` for
-    the whole conversation. Each reply is one utterance on the server, which
-    starts speaking it as soon as it holds enough text ending in a complete
-    sentence, and ends it on the reply's flush. LLM tokens are therefore
-    forwarded as they arrive by default; pass
+    the whole conversation. By default, Kalpa can start the first sentence
+    as soon as its ending punctuation is followed by whitespace. The reply's
+    flush ends the utterance. LLM tokens are forwarded as they arrive by
+    default. Pass
     ``text_aggregation_mode=TextAggregationMode.SENTENCE`` to aggregate
     sentences before sending instead. Speech that arrives in the middle of a
     reply, such as a ``TTSSpeakFrame``, plays after the reply, so it is sent
@@ -179,6 +180,7 @@ class KalpaTTSService(WebsocketTTSService):
         api_key: str,
         base_url: str = "wss://api.kalpalabs.ai",
         text_aggregation_mode: TextAggregationMode = TextAggregationMode.TOKEN,
+        generation_config: dict[str, Any] | None = None,
         settings: Settings | None = None,
         **kwargs,
     ):
@@ -191,6 +193,9 @@ class KalpaTTSService(WebsocketTTSService):
             text_aggregation_mode: How to aggregate incoming text before sending.
                 Defaults to ``TextAggregationMode.TOKEN``, streaming LLM tokens
                 straight to Kalpa, which picks its own sentence boundaries.
+            generation_config: WebSocket streaming options sent on each connection.
+                Set ``chunk_length_schedule`` to customize the character thresholds.
+                Omit to use Kalpa's default schedule.
             settings: Runtime-updatable settings.
             **kwargs: Additional arguments passed to ``WebsocketTTSService``.
         """
@@ -213,6 +218,7 @@ class KalpaTTSService(WebsocketTTSService):
 
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
+        self._generation_config = deepcopy(generation_config or {})
         self._receive_task = None
         self._reply_keepalive_task = None
         self._stopping = False
@@ -337,8 +343,7 @@ class KalpaTTSService(WebsocketTTSService):
                         "type": "initializeConnection",
                         "api_key": self._api_key,
                         "model": self._settings.model,
-                        # Start a reply's audio at its first complete sentences.
-                        "generation_config": {},
+                        "generation_config": self._generation_config,
                     }
                 )
             )

@@ -96,7 +96,26 @@ Voice and model changes can be sent during a session with
 | `base_url` | WebSocket | `wss://api.kalpalabs.ai` |
 | `base_url` | HTTP | `https://api.kalpalabs.ai` |
 | `text_aggregation_mode` | WebSocket | `TextAggregationMode.TOKEN` |
+| `generation_config` | WebSocket | `None` sends `{}` to use Kalpa's default schedule |
 | `aiohttp_session` | HTTP | `None`; the service creates and closes its own session |
+
+Kalpa's default schedule is `[50, 80, 120, 150]`. With this schedule, the first
+sentence can start before 50 characters when punctuation is followed by
+whitespace. To change the character thresholds, pass `generation_config`
+to the WebSocket service.
+
+```python
+tts = KalpaTTSService(
+    api_key=os.environ["KALPA_API_KEY"],
+    generation_config={"chunk_length_schedule": [50, 50, 120, 150]},
+)
+```
+
+This example sets the second threshold to 50 characters. A custom schedule
+also applies its first threshold to the opening sentence, even if it ends
+sooner. The last value repeats. The service sends the object unchanged. See the
+[WebSocket reference](https://docs.kalpalabs.ai/reference#wss-v1-tts-voice-id-stream)
+for the allowed values.
 
 The services produce 24 kHz mono, 16-bit PCM audio. Pipecat's output transport
 resamples it when your pipeline uses a different output rate. Do not pass
