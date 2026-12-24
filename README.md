@@ -113,7 +113,9 @@ tts = KalpaTTSService(
 
 This example sets the second threshold to 50 characters. A custom schedule
 also applies its first threshold to the opening sentence, even if it ends
-sooner. Kalpa accepts 1 to 10 integers from 50 to 2000. The last value repeats.
+sooner. The last value repeats. The service sends the object unchanged. See the
+[WebSocket reference](https://docs.kalpalabs.ai/reference#wss-v1-tts-voice-id-stream)
+for the allowed values.
 
 The services produce 24 kHz mono, 16-bit PCM audio. Pipecat's output transport
 resamples it when your pipeline uses a different output rate. Do not pass
