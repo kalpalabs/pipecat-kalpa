@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - Pass `generation_config` to `KalpaTTSService` to set `chunk_length_schedule`
   on each WebSocket connection. The default schedule stays the same.
