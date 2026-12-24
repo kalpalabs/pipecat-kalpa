@@ -735,11 +735,17 @@ async def test_kalpa_tts_failed_reply_keeps_the_service_usable():
     assert _audio_of(down) == _pcm(2)
 
 
+@pytest.mark.parametrize("schedule", [[], [9], [10, 2001], [10] * 11, [10.5], ["10"]])
+def test_kalpa_tts_rejects_invalid_chunk_length_schedule(schedule):
+    with pytest.raises(ValueError, match="chunk_length_schedule"):
+        KalpaTTSService(api_key="test-key", chunk_length_schedule=schedule)
+
+
 @pytest.mark.asyncio
 async def test_kalpa_tts_voice_change_reconnects_with_the_new_voice():
     """The voice rides the URL, so a voice update opens a new connection for it.
 
-    A reply on the new connection is still kept open while its text pauses.
+    The new connection keeps the custom schedule and the reply open while its text pauses.
     """
     fake = _FakeKalpa()
     await _run_ws(
@@ -754,6 +760,7 @@ async def test_kalpa_tts_voice_change_reconnects_with_the_new_voice():
             LLMFullResponseEndFrame(),
             SleepFrame(sleep=0.3),
         ],
+        chunk_length_schedule=[10, 80, 120, 150],
         stop_frame_timeout_s=0.5,
     )
 
@@ -761,6 +768,9 @@ async def test_kalpa_tts_voice_change_reconnects_with_the_new_voice():
         f"/v1/tts/{DEFAULT_VOICE_ID}/stream",
         f"/v1/tts/{OTHER_VOICE_ID}/stream",
     ]
+    assert [m["generation_config"] for m in fake.of_type("initializeConnection")] == [
+        {"chunk_length_schedule": [10, 80, 120, 150]},
+    ] * 2
     sends = ["flush" if m.get("flush") else m["text"] for m in fake.of_type("sendText")]
     assert sends == ["Hello", " there.", "flush"]
 

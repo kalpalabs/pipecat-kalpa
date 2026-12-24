@@ -133,10 +133,10 @@ class KalpaTTSService(WebsocketTTSService):
     """Kalpa WebSocket text-to-speech service.
 
     Streams speech over one connection to ``WSS /v1/tts/{voice_id}/stream`` for
-    the whole conversation. Each reply is one utterance on the server, which
-    starts speaking it as soon as it holds enough text ending in a complete
-    sentence, and ends it on the reply's flush. LLM tokens are therefore
-    forwarded as they arrive by default; pass
+    the whole conversation. By default, Kalpa can start the first sentence
+    as soon as its ending punctuation is followed by whitespace. The reply's
+    flush ends the utterance. LLM tokens are forwarded as they arrive by
+    default. Pass
     ``text_aggregation_mode=TextAggregationMode.SENTENCE`` to aggregate
     sentences before sending instead. Speech that arrives in the middle of a
     reply, such as a ``TTSSpeakFrame``, plays after the reply, so it is sent
@@ -179,6 +179,7 @@ class KalpaTTSService(WebsocketTTSService):
         api_key: str,
         base_url: str = "wss://api.kalpalabs.ai",
         text_aggregation_mode: TextAggregationMode = TextAggregationMode.TOKEN,
+        chunk_length_schedule: list[int] | None = None,
         settings: Settings | None = None,
         **kwargs,
     ):
@@ -191,11 +192,23 @@ class KalpaTTSService(WebsocketTTSService):
             text_aggregation_mode: How to aggregate incoming text before sending.
                 Defaults to ``TextAggregationMode.TOKEN``, streaming LLM tokens
                 straight to Kalpa, which picks its own sentence boundaries.
+            chunk_length_schedule: Buffered character thresholds for successive
+                segments of each reply. A custom schedule also applies its
+                first threshold to the opening sentence. The last value repeats.
             settings: Runtime-updatable settings.
             **kwargs: Additional arguments passed to ``WebsocketTTSService``.
         """
         if not api_key:
             raise ValueError("Kalpa API key is required")
+        self._generation_config: dict[str, list[int]] = {}
+        if chunk_length_schedule is not None:
+            if not 1 <= len(chunk_length_schedule) <= 10 or any(
+                type(n) is not int or not 10 <= n <= 2000 for n in chunk_length_schedule
+            ):
+                raise ValueError(
+                    "chunk_length_schedule must contain 1 to 10 integers from 10 to 2000"
+                )
+            self._generation_config["chunk_length_schedule"] = list(chunk_length_schedule)
         kwargs.setdefault("stop_frame_timeout_s", _STOP_FRAME_TIMEOUT_SECONDS)
         super().__init__(
             sample_rate=_SAMPLE_RATE,
@@ -337,8 +350,7 @@ class KalpaTTSService(WebsocketTTSService):
                         "type": "initializeConnection",
                         "api_key": self._api_key,
                         "model": self._settings.model,
-                        # Start a reply's audio at its first complete sentences.
-                        "generation_config": {},
+                        "generation_config": self._generation_config,
                     }
                 )
             )

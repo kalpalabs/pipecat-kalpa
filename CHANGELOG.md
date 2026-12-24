@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Set `chunk_length_schedule` on `KalpaTTSService` to control when Kalpa
+  starts speaking each part of a streamed reply.
+
 ## 0.1.3
 
 - Fix: when text generation paused mid-reply for longer than
