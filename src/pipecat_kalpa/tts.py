@@ -16,6 +16,7 @@ import base64
 import json
 import time
 from collections.abc import AsyncGenerator
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -179,7 +180,7 @@ class KalpaTTSService(WebsocketTTSService):
         api_key: str,
         base_url: str = "wss://api.kalpalabs.ai",
         text_aggregation_mode: TextAggregationMode = TextAggregationMode.TOKEN,
-        chunk_length_schedule: list[int] | None = None,
+        generation_config: dict[str, Any] | None = None,
         settings: Settings | None = None,
         **kwargs,
     ):
@@ -192,23 +193,14 @@ class KalpaTTSService(WebsocketTTSService):
             text_aggregation_mode: How to aggregate incoming text before sending.
                 Defaults to ``TextAggregationMode.TOKEN``, streaming LLM tokens
                 straight to Kalpa, which picks its own sentence boundaries.
-            chunk_length_schedule: Buffered character thresholds for successive
-                segments of each reply. A custom schedule also applies its
-                first threshold to the opening sentence. The last value repeats.
+            generation_config: WebSocket streaming options sent on each connection.
+                Set ``chunk_length_schedule`` to customize the character thresholds.
+                Omit to use Kalpa's default schedule.
             settings: Runtime-updatable settings.
             **kwargs: Additional arguments passed to ``WebsocketTTSService``.
         """
         if not api_key:
             raise ValueError("Kalpa API key is required")
-        self._generation_config: dict[str, list[int]] = {}
-        if chunk_length_schedule is not None:
-            if not 1 <= len(chunk_length_schedule) <= 10 or any(
-                type(n) is not int or not 10 <= n <= 2000 for n in chunk_length_schedule
-            ):
-                raise ValueError(
-                    "chunk_length_schedule must contain 1 to 10 integers from 10 to 2000"
-                )
-            self._generation_config["chunk_length_schedule"] = list(chunk_length_schedule)
         kwargs.setdefault("stop_frame_timeout_s", _STOP_FRAME_TIMEOUT_SECONDS)
         super().__init__(
             sample_rate=_SAMPLE_RATE,
@@ -226,6 +218,7 @@ class KalpaTTSService(WebsocketTTSService):
 
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
+        self._generation_config = deepcopy(generation_config or {})
         self._receive_task = None
         self._reply_keepalive_task = None
         self._stopping = False

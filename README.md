@@ -96,28 +96,24 @@ Voice and model changes can be sent during a session with
 | `base_url` | WebSocket | `wss://api.kalpalabs.ai` |
 | `base_url` | HTTP | `https://api.kalpalabs.ai` |
 | `text_aggregation_mode` | WebSocket | `TextAggregationMode.TOKEN` |
-| `chunk_length_schedule` | WebSocket | `None` uses Kalpa's default `[50, 80, 120, 150]` |
+| `generation_config` | WebSocket | `None` sends `{}` to use Kalpa's default schedule |
 | `aiohttp_session` | HTTP | `None`; the service creates and closes its own session |
 
-By default, Kalpa can start the first sentence as soon as its ending
-punctuation is followed by whitespace. To start sooner when text arrives
-without punctuation, lower the first threshold.
+Kalpa's default schedule is `[50, 80, 120, 150]`. With this schedule, the first
+sentence can start before 50 characters when punctuation is followed by
+whitespace. To change the character thresholds, pass `generation_config`
+to the WebSocket service.
 
 ```python
 tts = KalpaTTSService(
     api_key=os.environ["KALPA_API_KEY"],
-    chunk_length_schedule=[10, 80, 120, 150],
+    generation_config={"chunk_length_schedule": [50, 50, 120, 150]},
 )
 ```
 
-Without a sentence boundary, Kalpa can split at a clause or word gap once
-it has twice the scheduled character count. This example allows a first
-split at 20 characters, down from 100. Shorter segments can sound less natural.
-
-Use 1 to 10 integers from 10 to 2000. Each value counts buffered characters,
-and the last value repeats. A custom schedule applies its first threshold
-even to a complete opening sentence. The service sends the schedule as
-`generation_config.chunk_length_schedule` each time it opens the WebSocket.
+This example sets the second threshold to 50 characters. A custom schedule
+also applies its first threshold to the opening sentence, even if it ends
+sooner. Kalpa accepts 1 to 10 integers from 50 to 2000. The last value repeats.
 
 The services produce 24 kHz mono, 16-bit PCM audio. Pipecat's output transport
 resamples it when your pipeline uses a different output rate. Do not pass

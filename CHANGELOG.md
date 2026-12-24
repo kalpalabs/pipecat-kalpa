@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Set `chunk_length_schedule` on `KalpaTTSService` to control when Kalpa
-  starts speaking each part of a streamed reply.
+- Pass `generation_config` to `KalpaTTSService` to set `chunk_length_schedule`
+  on each WebSocket connection. The default schedule stays the same.
 
 ## 0.1.3
 
